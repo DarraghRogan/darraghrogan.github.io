@@ -12,23 +12,22 @@ var newsLast=0,newsCache={};
 function newsTicker(){
  if(Date.now()-newsLast<1800000)return;
  newsLast=Date.now();
- var feeds=[{id:'rte',label:'RTÉ',url:'https://www.rte.ie/news/rss/news-headlines.xml'},{id:'euronews',label:'Euronews',url:'https://www.euronews.com/rss/euronews_en.xml'}];
- var pending=feeds.length;
- function finish(){pending--;if(pending===0)showNews()}
+ var feeds=[{id:'rte',label:'RTÉ',url:'https://www.rte.ie/news/rss/news-headlines.xml'},
+ {id:'euronews',label:'Euronews',url:'https://www.euronews.com/rss/euronews_en.xml'}];
  feeds.forEach(function(feed){
-  var x=new XMLHttpRequest();x.open('GET',feed.url,true);x.timeout=12000;
-  x.onload=function(){
-   if(x.status===200){
-    var doc=x.responseXML;
-    if(!doc){try{doc=new DOMParser().parseFromString(x.responseText,'application/xml')}catch(e){}}
-    if(doc&&!doc.getElementsByTagName('parsererror').length){
-     var items=Array.prototype.slice.call(doc.getElementsByTagName('item')).slice(0,7);
-     var titles=items.map(function(item){var title=item.getElementsByTagName('title')[0];return title?title.textContent.trim():''}).filter(Boolean);
-     if(titles.length){newsCache[feed.id]={label:feed.label,titles:titles,at:Date.now()};try{localStorage.setItem('exyte-nei-news-'+feed.id,JSON.stringify(newsCache[feed.id]))}catch(e){}}
-    }
-   }finish();
-  };
-  x.onerror=finish;x.ontimeout=finish;x.send();
+  function save(titles){if(!titles.length)return;newsCache[feed.id]={label:feed.label,titles:titles.slice(0,7),at:Date.now()};
+   try{localStorage.setItem('exyte-nei-news-'+feed.id,JSON.stringify(newsCache[feed.id]))}catch(e){}showNews();}
+  function xmlFallback(){
+   fetch('https://proxy.cors.dev/'+feed.url,{credentials:'omit'}).then(function(r){if(!r.ok)throw Error('proxy HTTP '+r.status);return r.text()}).then(function(text){
+    var doc=new DOMParser().parseFromString(text,'application/xml');if(doc.querySelector('parsererror'))throw Error('invalid XML');
+    save(Array.prototype.slice.call(doc.querySelectorAll('item > title')).map(function(n){return n.textContent.trim()}).filter(Boolean));
+   }).catch(function(err){console.warn('News feed unavailable:',feed.id,err.message);showNews()});
+  }
+  fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed.url),{credentials:'omit'})
+   .then(function(r){if(!r.ok)throw Error('rss2json HTTP '+r.status);return r.json()})
+   .then(function(data){if(data.status!=='ok'||!Array.isArray(data.items)||!data.items.length)throw Error('no feed items');
+    save(data.items.map(function(item){return String(item.title||'').trim()}).filter(Boolean));})
+   .catch(function(){xmlFallback()});
  });
 }
 function showNews(){
