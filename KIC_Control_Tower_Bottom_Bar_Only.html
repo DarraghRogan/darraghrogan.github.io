@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="en"><head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KIC Control Tower - Bottom Bar</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#14334b;background:#eef6fa}
+.bar{width:100%;height:100%;min-height:85px;display:grid;grid-template-columns:225px minmax(0,1fr) 265px;gap:8px;align-items:center;padding:8px 12px}
+.clock{white-space:nowrap}.time{font-size:34px;line-height:1.04;font-weight:800;letter-spacing:.3px}.date{font-size:15px;color:#627585;margin-top:2px}.holiday{font-size:13px;color:#0085ca;font-weight:700;margin-top:2px}
+.ticker{height:58px;display:flex;align-items:center;min-width:0;background:white;border:1px solid #d6e3eb;border-radius:9px;overflow:hidden;box-shadow:0 4px 14px #0d41600a}
+.ticker-label{height:100%;display:flex;align-items:center;flex:0 0 auto;background:#0085ca;color:#fff;font-size:19px;font-weight:800;padding:0 18px}.ticker-viewport{min-width:0;flex:1;overflow:hidden;white-space:nowrap}.ticker-track{display:inline-block;white-space:nowrap;padding-left:100%;font-size:22px;font-weight:600;animation:scroll 95s linear infinite}.ticker-track span{padding-right:70px}.ticker-track b{color:#0085ca}@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+.brand{display:flex;justify-content:flex-end;align-items:center;gap:8px;white-space:nowrap;font-size:48px;letter-spacing:-1px}.brand img{height:58px;width:158px;object-fit:contain}.brand span{font-size:48px;font-weight:400}
+</style></head><body><div class="bar"><div class="clock"><div class="time" id="clock">--:--:--</div><div class="date" id="date"></div><div class="holiday" id="holidayCountdown"></div></div><div class="ticker"><div class="ticker-label">NEWS</div><div class="ticker-viewport"><div class="ticker-track" id="newsTrack">Connecting to RTÉ News and Euronews…</div></div></div><div class="brand"><img alt="Exyte" src="https://cdn.phenompeople.com/CareerConnectResources/EGQEGGGLOBAL/images/210709_LOGO_Exyte_rgb_png1-1727264883385.png" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><strong style="display:none;color:#0085ca">exyte</strong><span>NEI</span></div></div><script>
+function E(id){return document.getElementById(id)}function set(id,v){var e=E(id);if(e)e.textContent=v}
+function tick(){var now=new Date();set('clock',new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Dublin',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(now));set('date',new Intl.DateTimeFormat('en-IE',{timeZone:'Europe/Dublin',weekday:'short',day:'2-digit',month:'short',year:'numeric'}).format(now)+' · '+(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Dublin',timeZoneName:'shortOffset'}).formatToParts(now).some(function(p){return p.type==='timeZoneName'&&p.value==='GMT+1'})?'IST':'GMT'))}
+var newsLast=0,newsCache={};
+function newsTicker(){
+ if(Date.now()-newsLast<1800000)return;
+ newsLast=Date.now();
+ var feeds=[{id:'rte',label:'RTÉ',url:'https://www.rte.ie/news/rss/news-headlines.xml'},{id:'euronews',label:'Euronews',url:'https://www.euronews.com/rss/euronews_en.xml'}];
+ var pending=feeds.length;
+ function finish(){pending--;if(pending===0)showNews()}
+ feeds.forEach(function(feed){
+  var x=new XMLHttpRequest();x.open('GET',feed.url,true);x.timeout=12000;
+  x.onload=function(){
+   if(x.status===200){
+    var doc=x.responseXML;
+    if(!doc){try{doc=new DOMParser().parseFromString(x.responseText,'application/xml')}catch(e){}}
+    if(doc&&!doc.getElementsByTagName('parsererror').length){
+     var items=Array.prototype.slice.call(doc.getElementsByTagName('item')).slice(0,7);
+     var titles=items.map(function(item){var title=item.getElementsByTagName('title')[0];return title?title.textContent.trim():''}).filter(Boolean);
+     if(titles.length){newsCache[feed.id]={label:feed.label,titles:titles,at:Date.now()};try{localStorage.setItem('exyte-nei-news-'+feed.id,JSON.stringify(newsCache[feed.id]))}catch(e){}}
+    }
+   }finish();
+  };
+  x.onerror=finish;x.ontimeout=finish;x.send();
+ });
+}
+function showNews(){
+ var data=[];['rte','euronews'].forEach(function(id){var cached=newsCache[id];if(!cached){try{cached=JSON.parse(localStorage.getItem('exyte-nei-news-'+id)||'null')}catch(e){}}if(cached&&cached.titles&&cached.titles.length)data.push(cached)});
+ var track=E('newsTrack');track.textContent='';
+ if(!data.length){var message=document.createElement('span');message.textContent='News feeds unavailable · RTÉ and Euronews headlines will appear when browser access is permitted';track.appendChild(message);return}
+ var max=Math.max.apply(null,data.map(function(d){return Math.min(6,d.titles.length)}));
+ for(var i=0;i<max;i++)data.forEach(function(feed){if(i>=feed.titles.length||i>=6)return;var span=document.createElement('span');var label=document.createElement('b');label.textContent=feed.label+'  ';span.appendChild(label);span.appendChild(document.createTextNode(feed.titles[i]));track.appendChild(span)});
+}
+
+function easterSunday(year){var a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k+700)%7,m=Math.floor((a+11*h+22*l)/451),month=Math.floor((h+l-7*m+114)/31),day=(h+l-7*m+114)%31+1;return new Date(Date.UTC(year,month-1,day))}
+function nthMonday(year,month,n){var d=new Date(Date.UTC(year,month-1,1)),offset=(8-d.getUTCDay())%7;return new Date(Date.UTC(year,month-1,1+offset+7*(n-1)))}
+function lastMonday(year,month){var d=new Date(Date.UTC(year,month,0)),offset=(d.getUTCDay()+6)%7;return new Date(Date.UTC(year,month-1,d.getUTCDate()-offset))}
+function publicHolidays(year){var fixed=function(m,d){return new Date(Date.UTC(year,m-1,d))},brigid=nthMonday(year,2,1);if(fixed(2,1).getUTCDay()===5)brigid=fixed(2,1);var easter=easterSunday(year);return [
+ ['New Year’s Day',fixed(1,1)],['St Brigid’s Day',brigid],['St Patrick’s Day',fixed(3,17)],['Easter Monday',new Date(easter.getTime()+86400000)],['May public holiday',nthMonday(year,5,1)],['June public holiday',nthMonday(year,6,1)],['August public holiday',nthMonday(year,8,1)],['October public holiday',lastMonday(year,10)],['Christmas Day',fixed(12,25)],["St Stephen’s Day",fixed(12,26)]].sort(function(a,b){return a[1]-b[1]})}
+function irelandToday(){var p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Dublin',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),m={};p.forEach(function(v){m[v.type]=v.value});return new Date(Date.UTC(Number(m.year),Number(m.month)-1,Number(m.day)))}
+function updateHoliday(){var today=irelandToday(),year=today.getUTCFullYear(),list=publicHolidays(year).concat(publicHolidays(year+1));var next=list.filter(function(h){return h[1]>=today})[0];if(!next)return;var days=Math.round((next[1]-today)/86400000),date=new Intl.DateTimeFormat('en-IE',{timeZone:'UTC',day:'numeric',month:'short'}).format(next[1]);set('holidayCountdown',days===0?('Today: '+next[0]):(days+' '+(days===1?'day':'days')+' until '+next[0]))}
+
+tick();updateHoliday();showNews();newsTicker();setInterval(tick,1000);setInterval(updateHoliday,3600000);setInterval(newsTicker,1800000);
+</script></body></html>
